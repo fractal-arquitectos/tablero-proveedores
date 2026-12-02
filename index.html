@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>3 Homes</title>
+<!--
+  Página de acceso (cascarón) · v2 (02/12/2026). Sirve al tablero de proveedores y a la consulta de facturas y pagos:
+  el web app entrega una u otra según la clave del link.
+  No contiene datos ni la clave: la clave va en el link (después de #) y la página se pide en cada apertura
+  al web app de Apps Script, sin cookies, para que no intervenga la sesión de Google del navegador
+  (con varias cuentas abiertas el link directo del web app falla).
+  Este archivo se sube una sola vez; los datos se actualizan solos en el sistema.
+-->
+<style>
+  html,body{height:100%}
+  body{margin:0;background:#F2F4F9;color:#0E1A2B;font:15px/1.5 "Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;display:grid;place-items:center}
+  .caja{max-width:26em;padding:24px;text-align:center}
+  .aro{width:44px;height:44px;margin:0 auto 16px;border-radius:50%;border:5px solid #E1E6F0;border-top-color:#2447D8;animation:g 0.9s linear infinite}
+  .aro.alto{animation:none;border-color:#E1E6F0}
+  h1{font-size:18px;margin:0 0 6px}
+  p{margin:0;color:#5A677B}
+  button{margin-top:16px;font:inherit;font-weight:600;border:0;border-radius:10px;padding:9px 16px;background:#2447D8;color:#fff;cursor:pointer}
+  @keyframes g{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion:reduce){.aro{animation:none}}
+</style>
+</head>
+<body>
+<div class="caja" role="status" aria-live="polite">
+  <div class="aro" id="aro"></div>
+  <h1 id="titulo">Cargando</h1>
+  <p id="texto">Tarda unos segundos.</p>
+  <button id="otra" type="button" hidden>Volver a intentar</button>
+</div>
+<script>
+(function () {
+  var WEBAPP = 'https://script.google.com/macros/s/AKfycbzXFw__eok1atr3LKUgcpr-hFF0YW7ZjI0flx901G3PMcIQiRtupBJk__mk8ZlFVChxmQ/exec';
+  var clave = (location.hash.replace(/^#/, '') || new URLSearchParams(location.search).get('p') || '').trim();
+  function aviso(titulo, texto, reintentar) {
+    document.getElementById('aro').className = 'aro alto';
+    document.getElementById('titulo').textContent = titulo;
+    document.getElementById('texto').textContent = texto;
+    document.getElementById('otra').hidden = !reintentar;
+  }
+  function cargar() {
+    if (!clave) { aviso('Este link está incompleto', 'Le falta la clave del final. Pide el link completo a Francisco.', false); return; }
+    document.getElementById('aro').className = 'aro';
+    document.getElementById('titulo').textContent = 'Cargando';
+    document.getElementById('texto').textContent = 'Tarda unos segundos.';
+    document.getElementById('otra').hidden = true;
+    fetch(WEBAPP + '?f=txt&p=' + encodeURIComponent(clave), { credentials: 'omit', cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+      .then(function (t) {
+        if (t.indexOf('TZ_LINK_NO_VALIDO') === 0) { aviso('Link no válido', 'Pide el link correcto a Francisco.', false); return; }
+        if (t.indexOf('TZ_SIN_TABLERO') === 0) { aviso('Todavía no está generado', 'Se arma solo en la siguiente sincronización. Vuelve a intentar en unos minutos.', true); return; }
+        if (t.indexOf('<!doctype html') !== 0 && t.indexOf('<!DOCTYPE html') !== 0) throw new Error('respuesta inesperada');
+        document.open(); document.write(t); document.close();
+      })
+      .catch(function () { aviso('No se pudo cargar', 'Revisa tu conexión a internet y vuelve a intentar.', true); });
+  }
+  document.getElementById('otra').onclick = cargar;
+  cargar();
+})();
+</script>
+</body>
+</html>
